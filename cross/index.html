@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>I Will 청년부 크로스워드</title>
+    <style>
+        /* 2. 모든 기기 초기화 (박스 크기 계산 통일) */
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent; /* 모바일 터치 시 파란 박스 제거 */
+        }
+
+        body {
+            background-color: #f0f2f5;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            min-height: 100vh;
+            /* 모바일 브라우저 100vh 버그 해결 (dvh 지원 시 적용) */
+            min-height: 100dvh; 
+            font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+            overflow-x: hidden; /* 가로 스크롤 방지 */
+        }
+
+        .app-container {
+            width: 100%;
+            max-width: 420px;
+            background-color: #FFF8E1;
+            min-height: 100vh;
+            min-height: 100dvh;
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding-top: 30px;
+            /* 아이폰 하단 홈 바 영역만큼 패딩 추가 */
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+
+        h1 {
+            color: #333;
+            margin: 0 0 8px 0;
+            font-size: 1.5rem;
+            letter-spacing: -0.5px;
+        }
+
+        .subtitle {
+            font-size: 0.9rem;
+            color: #666;
+            margin-bottom: 25px;
+        }
+
+        /* 3. 퍼즐판 반응형 처리 (작은 폰에서도 잘 보이게) */
+        .crossword-board {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            grid-template-rows: repeat(8, 1fr);
+            gap: 4px;
+            width: 92%; /* 여백 확보 */
+            max-width: 360px;
+            /* 비율 유지 (지원 안 하는 구형 폰을 위한 높이 설정 포함) */
+            aspect-ratio: 7/8;
+        }
+
+        .cell {
+            background-color: transparent;
+            border-radius: 5px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.1rem;
+            font-weight: bold;
+            color: #333;
+            user-select: none;
+            touch-action: manipulation;
+        }
+
+        /* 작은 폰(너비 360px 이하)에서는 글자 크기 조금 줄임 */
+        @media (max-width: 360px) {
+            .cell { font-size: 0.9rem; }
+            h1 { font-size: 1.3rem; }
+        }
+
+        .cell.active {
+            background-color: white;
+            border: 2px solid #ddd;
+            cursor: pointer;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            transition: transform 0.1s, background-color 0.2s;
+        }
+
+        .cell.active:active {
+            transform: scale(0.95); /* 눌렀을 때 살짝 들어가는 효과 */
+        }
+
+        .cell.solved {
+            background-color: #FFF3E0;
+            border-color: #FF8C00;
+            color: #FF8C00;
+        }
+
+        .cell.selected {
+            background-color: #FFEB3B;
+            border-color: #FBC02D;
+            z-index: 10;
+        }
+
+        /* 4. 입력창 (키보드 올라올 때 가림 방지 및 아이폰 홈 바 대응) */
+        .input-area {
+            position: fixed;
+            bottom: 0;
+            width: 100%;
+            max-width: 420px;
+            background: white;
+            padding: 20px;
+            /* 아이폰 홈 바 안전 영역 확보 */
+            padding-bottom: calc(20px + env(safe-area-inset-bottom));
+            border-radius: 20px 20px 0 0;
+            box-shadow: 0 -5px 20px rgba(0,0,0,0.15);
+            transform: translateY(110%);
+            transition: transform 0.3s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+            z-index: 100;
+        }
+
+        .input-area.show {
+            transform: translateY(0);
+        }
+
+        .quiz-question {
+            font-size: 1rem;
+            margin-bottom: 12px;
+            color: #333;
+            font-weight: bold;
+            line-height: 1.4;
+            word-break: keep-all; /* 한글 단어 중간 끊김 방지 */
+        }
+
+        .input-group {
+            display: flex;
+            gap: 8px;
+        }
+
+        input[type="text"] {
+            flex: 1;
+            padding: 12px;
+            /* 폰트 16px 이상이어야 아이폰에서 자동확대 안 됨 */
+            font-size: 16px; 
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            outline: none;
+            -webkit-appearance: none;
+            background-color: #f9f9f9;
+        }
+
+        input[type="text"]:focus {
+            border-color: #FF8C00;
+            background-color: #fff;
+        }
+
+        button.submit-btn {
+            background-color: #FF8C00;
+            color: white;
+            border: none;
+            padding: 0 20px;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            flex-shrink: 0;
+            /* 터치 영역 확보 */
+            min-width: 60px; 
+        }
+
+        .close-btn {
+            position: absolute;
+            top: 10px;
+            right: 15px;
+            background: none;
+            border: none;
+            font-size: 1.8rem;
+            color: #ccc;
+            padding: 0 10px;
+            cursor: pointer;
+        }
+
+        .success-overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255,255,255,0.98);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 200;
+            animation: fadeIn 0.5s;
+        }
+
+        @keyframes fadeIn { from {opacity:0;} to {opacity:1;} }
+
+        .google-form-btn {
+            background-color: #2E7D32;
+            color: white;
+            text-decoration: none;
+            padding: 18px 40px;
+            border-radius: 50px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            margin-top: 20px;
+            box-shadow: 0 4px 12px rgba(46, 125, 50, 0.3);
+            display: inline-block;
+            transition: transform 0.2s;
+        }
+        
+        .google-form-btn:active {
+            transform: scale(0.95);
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+        <h1>I Will 십자말풀이</h1>
+        <div class="subtitle">모든 문제를 풀고 선물을 받아가세요!</div>
+
+        <div class="crossword-board" id="board"></div>
+
+        <div class="success-overlay" id="successArea">
+            <h2 style="color:#FF8C00; font-size: 2rem; margin-bottom: 10px;">🎉 축하합니다!</h2>
+            <p style="color:#555; margin-bottom: 30px;">모든 퍼즐을 완성하셨습니다.</p>
+            
+            <a href="https://docs.google.com/forms/d/e/1FAIpQLScMWZHY11-CWncyzKeHuaNjAuqc_muRZX76pgGd3fjTNgWo3A/viewform?usp=publish-editor" target="_blank" class="google-form-btn">
+                🎁 선물 응모하기
+            </a>
+        </div>
+
+        <div class="input-area" id="inputArea">
+            <button class="close-btn" onclick="closeInput()">×</button>
+            <div class="quiz-question" id="questionText">문제 내용</div>
+            <div class="input-group">
+                <input type="text" id="answerInput" placeholder="정답 입력" autocomplete="off">
+                <button class="submit-btn" onclick="checkAnswer()">확인</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 데이터 (수정 X)
+        const wordData = [
+            { id: 1, word: "화요성령집회", clue: "매주 화요일 저녁 7시30분, 기도로 성령님을 만나는 시간은?", direction: "row", startR: 1, startC: 0 },
+            { id: 2, word: "성경읽기", clue: "하나님의 말씀을 매일 묵상하고 통독하는 것은?", direction: "col", startR: 1, startC: 2 },
+            { id: 3, word: "섬김이", clue: "보이지 않는 곳에서 교회를 돕는 지체들을 부르는 말?", direction: "row", startR: 6, startC: 1 },
+            { id: 4, word: "아이윌", clue: "CH PLUS의 설교, 광고를 볼수있는 어플의 이름은?", direction: "col", startR: 5, startC: 3 }
+        ];
+
+        const boardSize = { rows: 8, cols: 7 };
+        let solvedWords = [];
+        let currentWord = null;
+
+        const boardEl = document.getElementById('board');
+        const inputArea = document.getElementById('inputArea');
+        const questionText = document.getElementById('questionText');
+        const answerInput = document.getElementById('answerInput');
+        const successArea = document.getElementById('successArea');
+
+        function initGame() {
+            boardEl.innerHTML = ''; 
+            for (let r = 0; r < boardSize.rows; r++) {
+                for (let c = 0; c < boardSize.cols; c++) {
+                    const cell = document.createElement('div');
+                    cell.classList.add('cell');
+                    cell.dataset.r = r;
+                    cell.dataset.c = c;
+                    
+                    const charInfo = getCharInfo(r, c);
+                    if (charInfo) {
+                        cell.classList.add('active');
+                        cell.onclick = () => onCellClick(charInfo.words[0]);
+                    }
+                    boardEl.appendChild(cell);
+                }
+            }
+        }
+
+        function getCharInfo(r, c) {
+            let foundWords = [];
+            let char = '';
+            wordData.forEach(wd => {
+                let isMatch = false;
+                let index = -1;
+                if (wd.direction === 'row' && r === wd.startR && c >= wd.startC && c < wd.startC + wd.word.length) {
+                    isMatch = true; index = c - wd.startC;
+                } else if (wd.direction === 'col' && c === wd.startC && r >= wd.startR && r < wd.startR + wd.word.length) {
+                    isMatch = true; index = r - wd.startR;
+                }
+                if (isMatch) { foundWords.push(wd); char = wd.word[index]; }
+            });
+            return foundWords.length > 0 ? { char, words: foundWords } : null;
+        }
+
+        function onCellClick(word) {
+            currentWord = word;
+            openInput();
+        }
+
+        function openInput() {
+            questionText.innerText = `Q. ${currentWord.clue}`;
+            answerInput.value = '';
+            inputArea.classList.add('show');
+            highlightWord(currentWord);
+            
+            // 모바일 키보드 반응 속도 고려
+            setTimeout(() => {
+                answerInput.focus();
+            }, 50);
+        }
+        
+        function closeInput() {
+            inputArea.classList.remove('show');
+            document.querySelectorAll('.cell').forEach(c => c.classList.remove('selected'));
+            answerInput.blur(); 
+        }
+
+        function highlightWord(wd) {
+            document.querySelectorAll('.cell').forEach(c => c.classList.remove('selected'));
+            for(let i=0; i<wd.word.length; i++) {
+                let r = wd.startR + (wd.direction === 'col' ? i : 0);
+                let c = wd.startC + (wd.direction === 'row' ? i : 0);
+                const cell = document.querySelector(`.cell[data-r="${r}"][data-c="${c}"]`);
+                if(cell) cell.classList.add('selected');
+            }
+        }
+
+        function checkAnswer() {
+            const val = answerInput.value.trim().replace(/\s/g, '');
+            if (val === currentWord.word) {
+                alert("정답입니다! 🙆‍♂️");
+                if (!solvedWords.includes(currentWord.id)) solvedWords.push(currentWord.id);
+                fillWord(currentWord);
+                closeInput();
+
+                if (solvedWords.length === wordData.length) {
+                    // 성공 화면 띄우기 (살짝 딜레이)
+                    setTimeout(() => {
+                        successArea.style.display = 'flex';
+                    }, 500);
+                }
+            } else {
+                alert("틀렸습니다. 다시 시도해보세요!");
+                answerInput.value = '';
+                answerInput.focus();
+            }
+        }
+
+        function fillWord(wd) {
+            for(let i=0; i<wd.word.length; i++) {
+                let r = wd.startR + (wd.direction === 'col' ? i : 0);
+                let c = wd.startC + (wd.direction === 'row' ? i : 0);
+                const cell = document.querySelector(`.cell[data-r="${r}"][data-c="${c}"]`);
+                if(cell) {
+                    cell.innerText = wd.word[i];
+                    cell.classList.add('solved');
+                }
+            }
+        }
+
+        // 엔터키 입력 시 확인 버튼 누른 효과
+        answerInput.addEventListener("keyup", function(event) {
+            if (event.key === "Enter") {
+                checkAnswer();
+            }
+        });
+
+        initGame();
+    </script>
+</body>
+</html>
